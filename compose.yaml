@@ -1,0 +1,43 @@
+# Values written as ${NAME:?...} come from .env. If one is missing, nothing starts.
+
+name: flyway-squash-validator
+
+services:
+  validator:
+    # Build the image from the Dockerfile in this directory.
+    build:
+      context: .
+      args:
+        POSTGRES_IMAGE: ${POSTGRES_IMAGE:?Set it in .env}
+
+    # No network, so the validator cannot reach any real database.
+    network_mode: none
+
+    # Pass everything in .env to the container, including extra FLYWAY_* settings.
+    env_file:
+      - path: .env
+        required: false
+
+    # These two settings are always needed.
+    environment:
+      FLYWAY_DEFAULT_SCHEMA: ${FLYWAY_DEFAULT_SCHEMA:?Set it in .env}
+      FLYWAY_TABLE: ${FLYWAY_TABLE:?Set it in .env}
+
+    # Make both migration directories available in the container.
+    # They are read-only, so the validator cannot change your files.
+    volumes:
+      # Original migrations.
+      - type: bind
+        source: ${MIGRATION_REFERENCE:?Set it in .env}
+        target: /reference
+        read_only: true
+        bind:
+          create_host_path: false
+
+      # Squashed migrations.
+      - type: bind
+        source: ${MIGRATION_CANDIDATE:?Set it in .env}
+        target: /candidate
+        read_only: true
+        bind:
+          create_host_path: false
